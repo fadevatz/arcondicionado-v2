@@ -48,7 +48,7 @@ No arquivo [`index.html`](file:///c:/Users/Devatz/Desktop/ANTIGRAVITY/COMPUWAY/i
 window.APP_CONFIG = {
   META_PIXEL_ID: 'YOUR_PIXEL_ID',       // Substitua pelo seu ID numérico do Meta Pixel
   GA4_MEASUREMENT_ID: 'G-XXXXXXXXXX',    // Substitua pelo seu código G-XXXXXXXX do GA4
-  PHONE_NUMBER: '5517997756941'          // WhatsApp comercial oficial da Compuway
+  PHONE_NUMBER: '5517997397932'          // WhatsApp comercial oficial da Compuway
 };
 ```
 
@@ -67,5 +67,5 @@ window.APP_CONFIG = {
 * **Curso:** Instalação de Ar-Condicionado
 * **Modalidade:** Presencial (100% na prática)
 * **Carga Horária:** 32 Horas
-* **Endereço:** R. Dr. Oscár Werneck, 697 - Centro, Bebedouro - SP, 14701-120
-* **WhatsApp Comercial:** (17) 99775-6941
+* **Endereço:** R. Dr. Oscar Werneck, 697 - Centro, Bebedouro/SP, 14701-120
+* **WhatsApp Comercial:** (17) 99739-7932
