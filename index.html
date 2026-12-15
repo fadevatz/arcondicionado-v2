@@ -999,18 +999,18 @@
               />
             </div>
 
-            <!-- Sua experiência -->
+            <!-- Seu objetivo -->
             <div>
-              <label for="experiencia" class="block text-xs font-bold text-slate-800 mb-1.5">
-                Sua experiência
+              <label for="objetivo" class="block text-xs font-bold text-slate-800 mb-1.5">
+                Qual é o seu objetivo?
               </label>
               <select 
-                id="experiencia" 
-                name="experiencia"
+                id="objetivo" 
+                name="objetivo"
                 class="w-full px-4 py-3 rounded-xl bg-white text-slate-900 border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm transition cursor-pointer">
-                <option value="Estou começando do zero">Começando do zero</option>
-                <option value="Já tenho alguma experiência">Alguma experiência</option>
-                <option value="Já trabalho na área e quero me aperfeiçoar">Já trabalho na área e quero me aperfeiçoar</option>
+                <option value="Renda extra">Renda extra</option>
+                <option value="Nova profissão">Nova profissão</option>
+                <option value="Conseguir um emprego na área">Conseguir um emprego na área</option>
               </select>
             </div>
 
@@ -1333,7 +1333,7 @@
       const nome = form.nome.value.trim();
       const whatsapp = form.whatsapp.value.trim();
       const email = form.email ? (form.email.value.trim() || 'Não informado') : 'Não informado';
-      const experiencia = form.experiencia ? form.experiencia.value : (form.querySelector('input[name="experiencia"]:checked')?.value || 'Não informado');
+      const objetivo = form.objetivo ? form.objetivo.value : 'Não informado';
 
       if (!nome || !whatsapp) {
         alert('Por favor, preencha seu nome e seu WhatsApp.');
@@ -1348,12 +1348,12 @@
       }
 
       // Mensagem oficial exigida pelo briefing
-      const mensagem = `Olá! Tenho interesse no Curso Presencial de Instalação de Ar-Condicionado da Compuway Bebedouro.\n\nNome: ${nome}\nWhatsApp: ${whatsapp}\nE-mail: ${email}\nExperiência: ${experiencia}${utmString}\n\nGostaria de receber informações sobre valores e próximas turmas.`;
+      const mensagem = `Olá! Tenho interesse no Curso Presencial de Instalação de Ar-Condicionado da Compuway Bebedouro.\n\nNome: ${nome}\nWhatsApp: ${whatsapp}\nE-mail: ${email}\nObjetivo: ${objetivo}${utmString}\n\nGostaria de receber informações sobre valores e próximas turmas.`;
 
       // Disparo de Evento de Conversão
       trackEvent('lead_form_submit', {
         nome: nome,
-        experiencia: experiencia,
+        objetivo: objetivo,
         ...utms
       });
 
