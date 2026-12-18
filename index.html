@@ -98,6 +98,13 @@
     window.APP_CONFIG = {
       META_PIXEL_ID: 'YOUR_PIXEL_ID', // Insira o ID do seu Meta Pixel aqui
       GA4_MEASUREMENT_ID: 'G-XXXXXXXXXX', // Insira seu ID do GA4 aqui
+      GOOGLE_ADS_ID: 'AW-XXXXXXXXXX', // ID da conta do Google Ads (Ferramentas > Conversões)
+      // Rótulo de cada ação de conversão do Google Ads (a parte depois da barra em "AW-123/AbCdEf").
+      // Deixe vazio ('') para não enviar conversão daquele evento.
+      GOOGLE_ADS_LABELS: {
+        click_whatsapp: '',
+        lead_form_submit: ''
+      },
       PHONE_NUMBER: '5517997397932' // WhatsApp Comercial da Compuway Bebedouro
     };
 
@@ -105,12 +112,16 @@
     window.dataLayer = window.dataLayer || [];
     function gtag(){ dataLayer.push(arguments); }
     gtag('js', new Date());
-    if (window.APP_CONFIG.GA4_MEASUREMENT_ID !== 'G-XXXXXXXXXX') {
+    const HAS_GA4 = window.APP_CONFIG.GA4_MEASUREMENT_ID !== 'G-XXXXXXXXXX';
+    const HAS_GADS = window.APP_CONFIG.GOOGLE_ADS_ID !== 'AW-XXXXXXXXXX';
+    if (HAS_GA4 || HAS_GADS) {
       const gaScript = document.createElement('script');
       gaScript.async = true;
-      gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + window.APP_CONFIG.GA4_MEASUREMENT_ID;
+      gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=' +
+        (HAS_GA4 ? window.APP_CONFIG.GA4_MEASUREMENT_ID : window.APP_CONFIG.GOOGLE_ADS_ID);
       document.head.appendChild(gaScript);
-      gtag('config', window.APP_CONFIG.GA4_MEASUREMENT_ID);
+      if (HAS_GA4) gtag('config', window.APP_CONFIG.GA4_MEASUREMENT_ID);
+      if (HAS_GADS) gtag('config', window.APP_CONFIG.GOOGLE_ADS_ID);
     }
 
     // Inicialização do Meta Pixel
@@ -136,9 +147,17 @@
         trackedEvents.add(eventName);
       }
 
-      // Disparo GA4
-      if (typeof gtag === 'function') {
-        gtag('event', eventName, params);
+      // Disparo GA4 (beacon para não perder o evento ao sair para o WhatsApp)
+      if (typeof gtag === 'function' && HAS_GA4) {
+        gtag('event', eventName, Object.assign({ transport_type: 'beacon' }, params));
+      }
+      // Conversão do Google Ads
+      const adsLabel = (window.APP_CONFIG.GOOGLE_ADS_LABELS || {})[eventName];
+      if (typeof gtag === 'function' && HAS_GADS && adsLabel) {
+        gtag('event', 'conversion', {
+          send_to: window.APP_CONFIG.GOOGLE_ADS_ID + '/' + adsLabel,
+          transport_type: 'beacon'
+        });
       }
       // Disparo Meta Pixel
       if (typeof fbq === 'function' && window.APP_CONFIG.META_PIXEL_ID !== 'YOUR_PIXEL_ID') {
@@ -1355,8 +1374,8 @@
       const mensagem = `Olá! Tenho interesse no Curso Presencial de Instalação de Ar-Condicionado da Compuway Bebedouro.\n\nNome: ${nome}\nWhatsApp: ${whatsapp}\nE-mail: ${email}\nObjetivo: ${objetivo}${utmString}\n\nGostaria de receber informações sobre valores e próximas turmas.`;
 
       // Disparo de Evento de Conversão
+      // Sem nome/telefone: Google e Meta proíbem enviar dados pessoais nos eventos
       trackEvent('lead_form_submit', {
-        nome: nome,
         objetivo: objetivo,
         ...utms
       });
