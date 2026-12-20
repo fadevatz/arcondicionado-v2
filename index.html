@@ -1,6 +1,13 @@
 ﻿<!DOCTYPE html>
 <html lang="pt-BR" class="scroll-smooth">
 <head>
+  <!-- Google Tag Manager (GTM-PPM9MCVC: tag do Google Ads e conversões Lead WhatsApp / Lead Formulário) -->
+  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+  })(window,document,'script','dataLayer','GTM-PPM9MCVC');</script>
+  <!-- End Google Tag Manager -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   
@@ -136,9 +143,13 @@
         trackedEvents.add(eventName);
       }
 
-      // Disparo GA4
-      if (typeof gtag === 'function') {
-        gtag('event', eventName, params);
+      // Evento para o GTM (GTM-PPM9MCVC dispara as conversões do Google Ads em
+      // click_whatsapp e lead_form_submit)
+      window.dataLayer.push(Object.assign({ event: eventName }, params));
+
+      // Disparo GA4 direto (só quando houver ID de GA4 configurado)
+      if (typeof gtag === 'function' && window.APP_CONFIG.GA4_MEASUREMENT_ID !== 'G-XXXXXXXXXX') {
+        gtag('event', eventName, Object.assign({ transport_type: 'beacon' }, params));
       }
       // Disparo Meta Pixel
       if (typeof fbq === 'function' && window.APP_CONFIG.META_PIXEL_ID !== 'YOUR_PIXEL_ID') {
@@ -232,6 +243,10 @@
   </style>
 </head>
 <body class="bg-[#090717] text-slate-200 font-sans antialiased selection:bg-orange-500 selection:text-white overflow-x-hidden">
+  <!-- Google Tag Manager (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PPM9MCVC"
+  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- End Google Tag Manager (noscript) -->
 
   <!-- ========================================== -->
   <!-- SEÇÃO 01 — HERO (PRIMEIRA DOBRA)           -->
@@ -1355,8 +1370,8 @@
       const mensagem = `Olá! Tenho interesse no Curso Presencial de Instalação de Ar-Condicionado da Compuway Bebedouro.\n\nNome: ${nome}\nWhatsApp: ${whatsapp}\nE-mail: ${email}\nObjetivo: ${objetivo}${utmString}\n\nGostaria de receber informações sobre valores e próximas turmas.`;
 
       // Disparo de Evento de Conversão
+      // Sem nome/telefone: Google e Meta proíbem enviar dados pessoais nos eventos
       trackEvent('lead_form_submit', {
-        nome: nome,
         objetivo: objetivo,
         ...utms
       });
