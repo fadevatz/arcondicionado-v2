@@ -137,5 +137,25 @@
     Compuway Bebedouro &copy; 2026 - R. Dr. Oscar Werneck, 697 - Centro, Bebedouro/SP
   </footer>
 
+
+  <!-- Rastreio de contatos: mantém o código do visitante na mensagem do WhatsApp -->
+  <script>
+    (function () {
+      var codigo = null;
+      try {
+        var v = JSON.parse(localStorage.getItem('cpw_codigo') || 'null');
+        if (v && v.expira > Date.now()) codigo = v.valor;
+      } catch (e) {}
+      if (!codigo) return;
+      document.querySelectorAll('a[href*="wa.me/"]').forEach(function (a) {
+        try {
+          var u = new URL(a.href);
+          var t = u.searchParams.get('text') || '';
+          if (t.indexOf(codigo) === -1) u.searchParams.set('text', t + '\n\n(cód. ' + codigo + ')');
+          a.href = u.toString();
+        } catch (e) {}
+      });
+    })();
+  </script>
 </body>
 </html>

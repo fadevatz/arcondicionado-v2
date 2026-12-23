@@ -105,7 +105,10 @@
     window.APP_CONFIG = {
       META_PIXEL_ID: 'YOUR_PIXEL_ID', // Insira o ID do seu Meta Pixel aqui
       GA4_MEASUREMENT_ID: 'G-XXXXXXXXXX', // Insira seu ID do GA4 aqui
-      PHONE_NUMBER: '5517997397932' // WhatsApp Comercial da Compuway Bebedouro
+      PHONE_NUMBER: '5517997397932', // WhatsApp Comercial da Compuway Bebedouro
+      // Webhook do n8n que recebe os cliques no WhatsApp (rastreio de contatos).
+      // Deixe '' para desligar o envio.
+      LEAD_ENDPOINT: 'https://n8n.devatz.cloud/webhook/cpw-site-cliques'
     };
 
     // Inicialização do Google Analytics 4 (DataLayer)
@@ -168,6 +171,136 @@
       });
       return utms;
     }
+  </script>
+
+  <!-- RASTREIO DE CONTATOS DO WHATSAPP (código na mensagem + clique para o n8n) -->
+  <script>
+    /*
+     * Rastreio de contatos do WhatsApp (landing -> n8n)
+     *
+     * 1. Guarda a origem da visita (gclid, gbraid, wbraid, fbclid e UTMs) por 30 dias.
+     * 2. Gera um código curto por visitante (ex.: CP4K7XA) e coloca "(cód. CP4K7XA)"
+     *    no fim de toda mensagem de WhatsApp da página.
+     * 3. No clique, manda o código + a origem para o webhook do n8n
+     *    (window.APP_CONFIG.LEAD_ENDPOINT). Quando a mensagem chega no WhatsApp,
+     *    o n8n junta o código com o clique e sabe de qual campanha veio o contato.
+     *
+     * Sem LEAD_ENDPOINT configurado, o código continua indo na mensagem e nada é enviado.
+     */
+    (function () {
+      var CHAVE_ORIGEM = 'cpw_origem';
+      var CHAVE_CODIGO = 'cpw_codigo';
+      var VALIDADE_MS = 30 * 24 * 60 * 60 * 1000;
+      var PARAMS = ['gclid', 'gbraid', 'wbraid', 'fbclid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+      var LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O e 1/I
+
+      function ler(chave) {
+        try {
+          var v = JSON.parse(localStorage.getItem(chave) || 'null');
+          if (v && v.expira > Date.now()) return v.valor;
+        } catch (e) { /* localStorage bloqueado */ }
+        return null;
+      }
+
+      function gravar(chave, valor) {
+        try {
+          localStorage.setItem(chave, JSON.stringify({ valor: valor, expira: Date.now() + VALIDADE_MS }));
+        } catch (e) { /* localStorage bloqueado */ }
+      }
+
+      // Origem: a da URL atual vale mais; sem parâmetros, usa a última guardada.
+      function obterOrigem() {
+        var url = new URLSearchParams(window.location.search);
+        var atual = {};
+        PARAMS.forEach(function (p) { if (url.get(p)) atual[p] = url.get(p); });
+        if (Object.keys(atual).length) {
+          atual.referrer = document.referrer || '';
+          gravar(CHAVE_ORIGEM, atual);
+          return atual;
+        }
+        return ler(CHAVE_ORIGEM) || { referrer: document.referrer || '' };
+      }
+
+      function obterCodigo() {
+        var codigo = ler(CHAVE_CODIGO);
+        if (!codigo) {
+          codigo = 'CP';
+          var aleatorio = new Uint32Array(5);
+          (window.crypto || window.msCrypto).getRandomValues(aleatorio);
+          for (var i = 0; i < 5; i++) codigo += LETRAS[aleatorio[i] % LETRAS.length];
+        }
+        gravar(CHAVE_CODIGO, codigo); // renova a validade a cada visita
+        return codigo;
+      }
+
+      var origem = obterOrigem();
+      var codigo = obterCodigo();
+
+      function canal(o) {
+        if (o.gclid || o.gbraid || o.wbraid || /google/i.test(o.utm_source || '')) return 'google_ads';
+        if (o.fbclid || /(facebook|instagram|meta|fb|ig)/i.test(o.utm_source || '')) return 'meta';
+        if (o.utm_source) return o.utm_source;
+        return 'direto';
+      }
+
+      function comCodigo(texto) {
+        if (texto.indexOf(codigo) !== -1) return texto;
+        return texto + '\n\n(cód. ' + codigo + ')';
+      }
+
+      // Manda o clique para o n8n. form-urlencoded via sendBeacon não precisa de CORS.
+      function enviar(dados) {
+        var endpoint = window.APP_CONFIG && window.APP_CONFIG.LEAD_ENDPOINT;
+        if (!endpoint) return;
+        var corpo = new URLSearchParams();
+        var tudo = Object.assign({
+          codigo: codigo,
+          data_clique: new Date().toISOString(),
+          canal: canal(origem),
+          pagina: window.location.origin + window.location.pathname
+        }, origem, dados);
+        Object.keys(tudo).forEach(function (k) {
+          if (tudo[k] !== undefined && tudo[k] !== null) corpo.append(k, String(tudo[k]));
+        });
+        try {
+          if (navigator.sendBeacon && navigator.sendBeacon(endpoint, corpo)) return;
+        } catch (e) { /* cai no fetch */ }
+        try {
+          fetch(endpoint, { method: 'POST', body: corpo, mode: 'no-cors', keepalive: true });
+        } catch (e) { /* sem rede: o contato ainda entra pelo código */ }
+      }
+
+      function prepararLinks() {
+        var links = document.querySelectorAll('a[href*="wa.me/"], a[href*="api.whatsapp.com/"]');
+        Array.prototype.forEach.call(links, function (a) {
+          try {
+            var u = new URL(a.href);
+            u.searchParams.set('text', comCodigo(u.searchParams.get('text') || ''));
+            a.href = u.toString();
+          } catch (e) { return; }
+          a.addEventListener('click', function () {
+            var botao = a.getAttribute('data-botao') || '';
+            var m = (a.getAttribute('onclick') || '').match(/location:\s*'([^']+)'/);
+            if (!botao && m) botao = m[1];
+            enviar({ tipo: 'whatsapp', botao: botao || 'link_whatsapp' });
+          });
+        });
+      }
+
+      // Exposto para o formulário da landing.
+      window.CPW_RASTREIO = {
+        codigo: codigo,
+        origem: origem,
+        comCodigo: comCodigo,
+        enviar: enviar
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', prepararLinks);
+      } else {
+        prepararLinks();
+      }
+    })();
   </script>
 
   <!-- ========================================== -->
@@ -1367,7 +1500,21 @@
       }
 
       // Mensagem oficial exigida pelo briefing
-      const mensagem = `Olá! Tenho interesse no Curso Presencial de Instalação de Ar-Condicionado da Compuway Bebedouro.\n\nNome: ${nome}\nWhatsApp: ${whatsapp}\nE-mail: ${email}\nObjetivo: ${objetivo}${utmString}\n\nGostaria de receber informações sobre valores e próximas turmas.`;
+      let mensagem = `Olá! Tenho interesse no Curso Presencial de Instalação de Ar-Condicionado da Compuway Bebedouro.\n\nNome: ${nome}\nWhatsApp: ${whatsapp}\nE-mail: ${email}\nObjetivo: ${objetivo}${utmString}\n\nGostaria de receber informações sobre valores e próximas turmas.`;
+
+      // Rastreio de contatos: código na mensagem + envio do formulário para o n8n
+      // (vai só para o webhook da agência, nunca para Google ou Meta)
+      if (window.CPW_RASTREIO) {
+        mensagem = window.CPW_RASTREIO.comCodigo(mensagem);
+        window.CPW_RASTREIO.enviar({
+          tipo: 'formulario',
+          botao: 'formulario',
+          nome_formulario: nome,
+          telefone_formulario: whatsapp,
+          email_formulario: email === 'Não informado' ? '' : email,
+          objetivo: objetivo
+        });
+      }
 
       // Disparo de Evento de Conversão
       // Sem nome/telefone: Google e Meta proíbem enviar dados pessoais nos eventos
